@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+cookies*.txt
+cuenta
+*.key.pub
+.cache*
+comando de conexion
+.venv/
+__pycache__/
+*.pyc

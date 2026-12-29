@@ -1,0 +1,23 @@
+[Unit]
+Description=DoomBot Discord
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=doombot
+Group=doombot
+WorkingDirectory=/opt/doombot
+Environment=PATH=/opt/doombot/.venv/bin:/usr/bin:/bin
+EnvironmentFile=/etc/doombot/bot.env
+ExecStart=/opt/doombot/.venv/bin/python -u doombot.py
+Restart=on-failure
+RestartSec=15
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/doombot
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

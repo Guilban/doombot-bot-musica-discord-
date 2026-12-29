@@ -1,0 +1,9 @@
+discord.py[voice]==2.7.1
+# Compatibilidad DAVE con discord.py 2.7.1 (Rapptz/discord.py#10557)
+davey==0.1.7
+yt-dlp[default]
+deno>=2.3; sys_platform == "win32" or sys_platform == "linux"
+imageio-ffmpeg; sys_platform == "win32"
+spotipy
+PyNaCl
+python-dotenv>=1,<2
