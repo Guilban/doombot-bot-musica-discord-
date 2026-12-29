@@ -1,13 +1,15 @@
 import asyncio
 import io
 import json
+import tempfile
 import unittest
 from contextlib import redirect_stdout
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
 import doombot
-from musica import Cancion, extraer_audio, preparar
+from musica import Cancion, cliente_youtube, extraer_audio, preparar
 from reproductor import Reproductor
 from voz import fuente_opus
 
@@ -34,6 +36,55 @@ class MusicaTests(unittest.TestCase):
     def test_spotify(self, cliente):
         cliente.return_value.track.return_value = {"name": "A", "artists": [{"name": "B"}]}
         self.assertEqual(preparar("https://open.spotify.com/track/abc")[0].consulta, "ytsearch1:A - B")
+
+
+class CookiesTests(unittest.TestCase):
+    @patch("musica.YoutubeDL")
+    @patch.dict("os.environ", DOOMBOT_COOKIE_FILE="")
+    def test_sin_cookies(self, cliente):
+        with cliente_youtube({"quiet": True}):
+            self.assertNotIn("cookiefile", cliente.call_args.args[0])
+
+    @patch("musica.YoutubeDL")
+    def test_copia_privada_y_eliminacion(self, cliente):
+        with tempfile.TemporaryDirectory() as directorio:
+            origen = Path(directorio) / "cookies.txt"
+            original = "# Netscape HTTP Cookie File\n"
+            origen.write_text(original, encoding="utf-8")
+            with patch.dict("os.environ", DOOMBOT_COOKIE_FILE=str(origen)):
+                with cliente_youtube({"quiet": True}):
+                    copia = Path(cliente.call_args.args[0]["cookiefile"])
+                    self.assertNotEqual(copia, origen)
+                    self.assertEqual(copia.read_text(encoding="utf-8"), original)
+                    copia.write_text("actualizado", encoding="utf-8")
+                self.assertFalse(copia.exists())
+            self.assertEqual(origen.read_text(encoding="utf-8"), original)
+
+    @patch("musica.YoutubeDL")
+    def test_archivo_faltante(self, cliente):
+        with tempfile.TemporaryDirectory() as directorio:
+            ruta = Path(directorio) / "no-existe.txt"
+            with patch.dict("os.environ", DOOMBOT_COOKIE_FILE=str(ruta)):
+                with self.assertRaisesRegex(ValueError, "DOOMBOT_COOKIE_FILE"):
+                    with cliente_youtube({}):
+                        pass
+        cliente.assert_not_called()
+
+    @patch("musica.YoutubeDL")
+    def test_sesion_en_playlist_y_audio(self, cliente):
+        with tempfile.TemporaryDirectory() as directorio:
+            origen = Path(directorio) / "cookies.txt"
+            origen.write_text("# Netscape HTTP Cookie File\n", encoding="utf-8")
+            ydl = cliente.return_value.__enter__.return_value
+            with patch.dict("os.environ", DOOMBOT_COOKIE_FILE=str(origen)):
+                ydl.extract_info.return_value = {"entries": [{"id": "test"}]}
+                canciones = preparar("https://youtube.com/playlist?list=test")
+                ydl.extract_info.return_value = {"title": "Prueba", "url": "audio"}
+                self.assertEqual(extraer_audio(canciones[0]), ("Prueba", "audio"))
+            self.assertEqual(cliente.call_count, 2)
+            for llamada in cliente.call_args_list:
+                self.assertIn("cookiefile", llamada.args[0])
+                self.assertFalse(Path(llamada.args[0]["cookiefile"]).exists())
 
 
 class DiagnosticoAudioTests(unittest.TestCase):
@@ -63,7 +114,8 @@ class DiagnosticoAudioTests(unittest.TestCase):
         self.assertTrue(url.endswith("token=privado"))
         self.assertNotIn("privado", log)
         self.assertNotIn(titulo, log)
-        datos = json.loads(log.removeprefix("AUDIO_ORIGEN "))
+        linea = next(linea for linea in log.splitlines() if linea.startswith("AUDIO_ORIGEN "))
+        datos = json.loads(linea.removeprefix("AUDIO_ORIGEN "))
         self.assertEqual(datos["codec_audio"], "opus")
         self.assertEqual(datos["bitrate_audio_kbps"], 96)
         self.assertEqual(datos["bitrate_total_kbps"], 100)

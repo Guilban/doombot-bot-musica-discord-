@@ -1,7 +1,7 @@
 # DoomBot
 
 Bot de música para Discord con cola por servidor y precarga de la siguiente canción.
-Usa yt-dlp para reproducir contenido público sin cookies. Los enlaces de Spotify
+Usa yt-dlp; la configuración predeterminada no usa cookies. Los enlaces de Spotify
 se convierten en búsquedas por título y artista en YouTube.
 
 ## Docker / Proxmox
@@ -49,6 +49,32 @@ docker compose up -d
 Si la construcción falla, revisa el error antes de reiniciar el servicio.
 Utiliza el bot únicamente con contenido propio, de dominio público o para
 el que cuentes con autorización de reproducción.
+
+### Sesión opcional (contenido autorizado)
+
+Para contenido propio o autorizado que requiera una sesión, puedes proporcionar
+un archivo local `cookies.txt` en formato Netscape. No lo compartas ni lo subas
+a GitHub: contiene credenciales de sesión. El archivo está excluido de Git y
+del contexto de construcción Docker.
+
+Si ya tienes el archivo, guárdalo en la raíz del repositorio en el servidor.
+La imagen ejecuta el bot como UID/GID 10001. Desde una consola de administración:
+
+```bash
+chown 10001:10001 cookies.txt
+chmod 600 cookies.txt
+docker compose -f compose.yaml -f compose.cookies.yaml config --quiet
+docker compose -f compose.yaml -f compose.cookies.yaml up -d --build
+docker compose exec doombot test -r /run/doombot/cookies.txt
+```
+
+La configuración adicional monta el archivo en solo lectura. El bot usa una
+copia temporal privada por extracción, que se elimina al terminar.
+`AUDIO_SESION` registra si se configuraron cookies, no su validez ni su contenido.
+El selector de formatos y la codificación de audio permanecen sin cambios.
+No se garantiza que una sesión ofrezca otros formatos ni una mejor calidad.
+Para volver al modo sin cookies: `docker compose up -d --force-recreate`.
+Fuera de Docker, puedes indicar la ruta mediante `DOOMBOT_COOKIE_FILE`.
 
 ### Diagnóstico de calidad de audio
 

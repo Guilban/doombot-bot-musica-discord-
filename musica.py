@@ -3,7 +3,10 @@
 import json
 import os
 import re
+import shutil
 import sys
+import tempfile
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -35,6 +38,32 @@ def opciones_youtube():
 
         opciones["js_runtimes"] = {"deno": {"path": str(find_deno_bin())}}
     return opciones
+
+
+@contextmanager
+def cliente_youtube(opciones):
+    """Carga una sesión opcional desde una copia privada de cookies."""
+    ruta = os.getenv("DOOMBOT_COOKIE_FILE", "").strip()
+    if not ruta:
+        print("AUDIO_SESION cookies=desactivadas", flush=True)
+        with YoutubeDL(opciones) as ydl:
+            yield ydl
+        return
+
+    with tempfile.TemporaryDirectory(prefix="doombot-cookies-") as directorio:
+        copia = Path(directorio) / "cookies.txt"
+        try:
+            shutil.copyfile(ruta, copia)
+            copia.chmod(0o600)
+        except OSError:
+            print("AUDIO_SESION cookies=no_disponibles", flush=True)
+            raise ValueError("No se pudo leer DOOMBOT_COOKIE_FILE") from None
+
+        # yt-dlp puede actualizar el cookie jar al cerrar. La copia temporal
+        # evita modificar el fichero montado y compartir escritura entre tareas.
+        print("AUDIO_SESION cookies=configuradas", flush=True)
+        with YoutubeDL(dict(opciones, cookiefile=str(copia))) as ydl:
+            yield ydl
 
 
 def canciones_spotify(tipo, identificador):
@@ -72,7 +101,7 @@ def preparar(consulta):
         return [Cancion(url, url)]
 
     opciones = dict(opciones_youtube(), extract_flat=True, noplaylist=False)
-    with YoutubeDL(opciones) as ydl:
+    with cliente_youtube(opciones) as ydl:
         datos = ydl.extract_info(f"https://www.youtube.com/playlist?list={listas[0]}", download=False)
         return [
             Cancion(item.get("title") or item["id"], f"https://www.youtube.com/watch?v={item['id']}")
@@ -101,7 +130,7 @@ def extraer_audio(cancion):
     """Resuelve el enlace temporal solamente cuando llega el turno de la canción."""
     opciones = opciones_youtube()
     opciones["extractor_args"] = {"youtube": {"player_client": ["web_embedded", "default"]}}
-    with YoutubeDL(opciones) as ydl:
+    with cliente_youtube(opciones) as ydl:
         datos = ydl.extract_info(cancion.consulta, download=False)
         if "entries" in datos:
             datos = next((item for item in datos["entries"] if item), None)

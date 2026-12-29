@@ -5,6 +5,7 @@ on:
     paths:
       - dockerfile
       - compose.yaml
+      - compose.cookies.yaml
       - requirements.txt
       - "*.py"
       - .dockerignore
@@ -13,6 +14,7 @@ on:
     paths:
       - dockerfile
       - compose.yaml
+      - compose.cookies.yaml
       - requirements.txt
       - "*.py"
       - .dockerignore
@@ -32,7 +34,14 @@ jobs:
         run: |
           cp .env.example .env
           docker compose config --quiet
+          docker compose -f compose.yaml -f compose.cookies.yaml config --quiet
       - name: Build and test without credentials
         run: docker compose build
       - name: Verify unit tests in image
         run: docker compose run --rm --no-deps doombot python -m unittest -q test_doombot
+      - name: Verify optional cookie file mount with dummy data
+        run: |
+          printf '# Netscape HTTP Cookie File\n' > cookies.txt
+          sudo chown 10001:10001 cookies.txt
+          sudo chmod 600 cookies.txt
+          docker compose -f compose.yaml -f compose.cookies.yaml run --rm --no-deps doombot python -c 'import os; from pathlib import Path; p = Path(os.environ["DOOMBOT_COOKIE_FILE"]); assert p.read_text().startswith("# Netscape"); assert not os.access(p, os.W_OK)'
