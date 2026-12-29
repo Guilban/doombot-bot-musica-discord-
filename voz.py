@@ -1,3 +1,4 @@
+import json
 import os
 import shutil
 
@@ -5,6 +6,7 @@ import discord
 from discord.voice_state import VoiceConnectionState
 
 
+BITRATE_OPUS_KBPS = 128  # Valor predeterminado de discord.py 2.7.1.
 FFMPEG_OPTIONS = {'options': '-vn'}
 ffmpeg = shutil.which('ffmpeg')
 if not ffmpeg and os.name == 'nt':
@@ -43,6 +45,18 @@ class AudioOpus(discord.FFmpegOpusAudio):
 
 
 def fuente_opus(url, *, tono=False):
+    # FFmpegOpusAudio usa 48 kHz estéreo y codifica con libopus por defecto.
+    diagnostico = {
+        "tipo": "tono" if tono else "reproduccion",
+        "codec": "libopus",
+        "bitrate_objetivo_kbps": BITRATE_OPUS_KBPS,
+        "frecuencia_hz": 48000,
+        "canales": 2,
+        "fec": True,
+        "perdida_paquetes_configurada_pct": 15,
+    }
+    print("AUDIO_SALIDA " + json.dumps(diagnostico), flush=True)
     return AudioOpus(
-        url, before_options='-f lavfi' if tono else None, **FFMPEG_OPTIONS
+        url, bitrate=BITRATE_OPUS_KBPS,
+        before_options='-f lavfi' if tono else None, **FFMPEG_OPTIONS
     )

@@ -50,6 +50,23 @@ Si la construcción falla, revisa el error antes de reiniciar el servicio.
 Utiliza el bot únicamente con contenido propio, de dominio público o para
 el que cuentes con autorización de reproducción.
 
+### Diagnóstico de calidad de audio
+
+```bash
+docker compose logs -f --tail=100 doombot
+```
+
+Las líneas `AUDIO_ORIGEN` muestran metadatos disponibles del formato seleccionado
+y `AUDIO_SALIDA` muestra los parámetros de codificación configurados (el
+bitrate objetivo no es una medición del bitrate real). Si algún dato de origen
+no está disponible, aparece como `null`; el bitrate total no equivale
+necesariamente al bitrate de audio. La precarga puede producir registros de
+origen antes de que comience la reproducción. Los nuevos registros no incluyen
+URLs, títulos, cabeceras ni credenciales.
+
+El comando `.prueba` genera un tono local y permite comprobar la cadena de voz
+sin acceder a contenido externo.
+
 ## Inicio en Linux
 
 Instala Python 3.12 con venv, FFmpeg y libopus. Desde la carpeta del proyecto ejecuta

@@ -1,11 +1,15 @@
 import asyncio
+import io
+import json
 import unittest
+from contextlib import redirect_stdout
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
 import doombot
 from musica import Cancion, extraer_audio, preparar
 from reproductor import Reproductor
+from voz import fuente_opus
 
 
 class MusicaTests(unittest.TestCase):
@@ -30,6 +34,55 @@ class MusicaTests(unittest.TestCase):
     def test_spotify(self, cliente):
         cliente.return_value.track.return_value = {"name": "A", "artists": [{"name": "B"}]}
         self.assertEqual(preparar("https://open.spotify.com/track/abc")[0].consulta, "ytsearch1:A - B")
+
+
+class DiagnosticoAudioTests(unittest.TestCase):
+    @patch("musica.YoutubeDL")
+    def test_registra_metadatos_sin_enlace_ni_titulo(self, cliente):
+        ydl = cliente.return_value.__enter__.return_value
+        ydl.extract_info.return_value = {
+            "entries": [{
+                "title": "Grabación de prueba propia",
+                "url": "https://example.invalid/audio?token=privado",
+                "format_id": "test-format",
+                "protocol": "https",
+                "ext": "webm",
+                "acodec": "opus",
+                "vcodec": "none",
+                "abr": 96,
+                "tbr": 100,
+                "asr": 48000,
+                "audio_channels": 2,
+            }]
+        }
+        salida = io.StringIO()
+        with redirect_stdout(salida):
+            titulo, url = extraer_audio(preparar("prueba")[0])
+        log = salida.getvalue()
+        self.assertEqual(titulo, "Grabación de prueba propia")
+        self.assertTrue(url.endswith("token=privado"))
+        self.assertNotIn("privado", log)
+        self.assertNotIn(titulo, log)
+        datos = json.loads(log.removeprefix("AUDIO_ORIGEN "))
+        self.assertEqual(datos["codec_audio"], "opus")
+        self.assertEqual(datos["bitrate_audio_kbps"], 96)
+        self.assertEqual(datos["bitrate_total_kbps"], 100)
+        self.assertEqual(datos["frecuencia_hz"], 48000)
+        self.assertEqual(datos["canales"], 2)
+
+    @patch("voz.AudioOpus")
+    def test_salida_tono_con_misma_configuracion(self, audio):
+        salida = io.StringIO()
+        with redirect_stdout(salida):
+            self.assertIs(fuente_opus("sine=frequency=440:duration=1", tono=True), audio.return_value)
+        datos = json.loads(salida.getvalue().removeprefix("AUDIO_SALIDA "))
+        self.assertEqual(datos["tipo"], "tono")
+        self.assertEqual(datos["bitrate_objetivo_kbps"], 128)
+        self.assertEqual(datos["frecuencia_hz"], 48000)
+        self.assertEqual(datos["canales"], 2)
+        self.assertEqual(audio.call_args.kwargs["before_options"], "-f lavfi")
+        self.assertEqual(audio.call_args.kwargs["bitrate"], 128)
+        self.assertEqual(audio.call_args.kwargs["options"], "-vn")
 
 
 class ColaTests(unittest.IsolatedAsyncioTestCase):

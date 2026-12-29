@@ -1,5 +1,6 @@
 """Búsqueda y extracción de música. Las llamadas de red son síncronas."""
 
+import json
 import os
 import re
 import sys
@@ -79,6 +80,23 @@ def preparar(consulta):
         ]
 
 
+def registrar_audio_origen(datos):
+    """Registra metadatos disponibles, sin URLs, títulos ni cabeceras."""
+    campos = {
+        "formato": "format_id",
+        "protocolo": "protocol",
+        "contenedor": "ext",
+        "codec_audio": "acodec",
+        "codec_video": "vcodec",
+        "bitrate_audio_kbps": "abr",
+        "bitrate_total_kbps": "tbr",
+        "frecuencia_hz": "asr",
+        "canales": "audio_channels",
+    }
+    diagnostico = {nombre: datos.get(clave) for nombre, clave in campos.items()}
+    print("AUDIO_ORIGEN " + json.dumps(diagnostico, ensure_ascii=True), flush=True)
+
+
 def extraer_audio(cancion):
     """Resuelve el enlace temporal solamente cuando llega el turno de la canción."""
     opciones = opciones_youtube()
@@ -89,4 +107,5 @@ def extraer_audio(cancion):
             datos = next((item for item in datos["entries"] if item), None)
         if not datos or not datos.get("url"):
             raise ValueError("Sin resultados de audio")
+        registrar_audio_origen(datos)
         return datos.get("title") or cancion.titulo, datos["url"]
