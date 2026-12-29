@@ -1,0 +1,38 @@
+name: Docker build and tests
+
+on:
+  push:
+    paths:
+      - dockerfile
+      - compose.yaml
+      - requirements.txt
+      - "*.py"
+      - .dockerignore
+      - .github/workflows/docker.yml
+  pull_request:
+    paths:
+      - dockerfile
+      - compose.yaml
+      - requirements.txt
+      - "*.py"
+      - .dockerignore
+      - .github/workflows/docker.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Compose
+        run: |
+          cp .env.example .env
+          docker compose config --quiet
+      - name: Build and test without credentials
+        run: docker compose build
+      - name: Verify unit tests in image
+        run: docker compose run --rm --no-deps doombot python -m unittest -q test_doombot

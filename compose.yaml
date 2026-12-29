@@ -1,0 +1,19 @@
+services:
+  doombot:
+    build:
+      context: .
+      dockerfile: dockerfile
+    container_name: doombot
+    init: true
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DOOMBOT_ENV_FILE: /dev/null
+      TZ: America/Santiago
+    stop_grace_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

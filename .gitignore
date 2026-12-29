@@ -11,3 +11,4 @@ comando de conexion
 .venv/
 __pycache__/
 *.pyc
+bot.env

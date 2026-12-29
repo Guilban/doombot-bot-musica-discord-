@@ -11,3 +11,6 @@ comando de conexion
 __pycache__
 *.pyc
 .git
+bot.env
+*.env
+*.env.*

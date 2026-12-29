@@ -4,6 +4,52 @@ Bot de música para Discord con cola por servidor y precarga de la siguiente can
 Usa yt-dlp para reproducir contenido público sin cookies. Los enlaces de Spotify
 se convierten en búsquedas por título y artista en YouTube.
 
+## Docker / Proxmox
+
+En un contenedor Linux con Docker Engine y Docker Compose instalados, desde la
+raíz del repositorio:
+
+```bash
+test -f .env || (umask 077; cp .env.example .env)
+chmod 600 .env
+nano .env
+```
+
+Configura `DISCORD_TOKEN` y las credenciales opcionales de Spotify. No subas
+el archivo `.env` a GitHub. Detén cualquier instancia anterior de DoomBot
+antes de iniciar esta instalación con el mismo token.
+
+```bash
+docker compose config --quiet
+docker compose build
+docker compose up -d
+docker compose logs -f --tail=100
+```
+
+La imagen utiliza Python 3.12, FFmpeg, libopus y Deno (declarado en
+`requirements.txt`). La construcción ejecuta las pruebas unitarias y una
+prueba local de codificación de audio sin iniciar sesión en Discord.
+El bot se ejecuta sin privilegios de root, se reinicia automáticamente
+y no necesita publicar puertos.
+
+Para repetir solo las pruebas unitarias sin iniciar el bot:
+
+```bash
+docker compose run --rm --no-deps doombot python -m unittest -q test_doombot
+```
+
+Para actualizar una instalación existente, conserva tu `.env` local:
+
+```bash
+git pull --ff-only
+docker compose build
+docker compose up -d
+```
+
+Si la construcción falla, revisa el error antes de reiniciar el servicio.
+Utiliza el bot únicamente con contenido propio, de dominio público o para
+el que cuentes con autorización de reproducción.
+
 ## Inicio en Linux
 
 Instala Python 3.12 con venv, FFmpeg y libopus. Desde la carpeta del proyecto ejecuta
